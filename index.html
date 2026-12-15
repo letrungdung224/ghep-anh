@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ghép Ảnh | Photo Collage</title>
+<meta name="description" content="Ghép nhiều ảnh thành một khung ngay trên trình duyệt. Make a photo collage right in your browser.">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:linear-gradient(160deg,#ecfdf5,#eff6ff);color:#1f2937;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;max-width:1100px;margin:auto}
+.brand{font-weight:800;font-size:20px}.brand span{color:#059669}
+.lang{display:flex;border:1px solid #e5e7eb;border-radius:999px;overflow:hidden;background:#fff}
+.lang button{border:0;background:transparent;padding:8px 16px;cursor:pointer;font-weight:700;color:#6b7280}
+.lang button.on{background:#059669;color:#fff}
+main{max-width:1100px;margin:auto;padding:8px 20px 40px}
+h1{font-size:clamp(28px,5vw,42px);margin:10px 0 6px}.sub{color:#6b7280;line-height:1.55;margin:0 0 20px;max-width:660px}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:20px}@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:rgba(255,255,255,.94);border:1px solid #d1fae5;border-radius:20px;padding:22px;box-shadow:0 12px 32px rgba(5,150,105,.08)}
+.drop{border:2px dashed #6ee7b7;border-radius:16px;padding:26px 14px;text-align:center;cursor:pointer;background:#ecfdf5}
+.drop:hover,.drop.over{background:#d1fae5}.drop .big{font-size:36px}.drop p{margin:8px 0 0;color:#065f46;font-weight:700;line-height:1.5}
+.field{margin-top:18px}.field label{font-weight:700;display:block;margin-bottom:8px;font-size:14px}
+.layouts{display:flex;gap:8px;flex-wrap:wrap}
+.layouts button{border:1.5px solid #d1fae5;background:#fff;border-radius:12px;padding:10px 16px;font:inherit;font-weight:800;cursor:pointer;color:#4b5563}
+.layouts button.on{background:#059669;color:#fff;border-color:#059669}
+input[type=range]{width:100%;accent-color:#059669}
+input[type=color]{width:56px;height:40px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;cursor:pointer;padding:3px}
+canvas#out{width:100%;height:auto;display:block;border-radius:14px;background:#f3f4f6}
+.thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.thumb{position:relative;width:76px;height:76px;border-radius:12px;overflow:hidden;cursor:pointer;border:3px solid transparent}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.thumb.sel{border-color:#059669;transform:scale(1.05)}
+.thumb .x{position:absolute;top:2px;right:2px;width:22px;height:22px;border:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;font-size:13px;line-height:1}
+.thumb .n{position:absolute;left:4px;bottom:3px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:1px 6px;font-size:12px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+button.btn{border:0;border-radius:12px;padding:12px 18px;font:inherit;font-weight:800;cursor:pointer;background:#ecfdf5;color:#047857}
+button.primary{background:#059669;color:#fff}
+.hint{color:#9ca3af;font-size:14px;line-height:1.55;margin-top:14px}
+footer{text-align:center;color:#9ca3af;padding:24px;font-size:14px}footer a{color:#059669}
+</style></head><body>
+<header><div class="brand">🖼️ Enter<span>Fun</span></div>
+<div class="lang"><button id="btnVi" class="on">VI</button><button id="btnEn">EN</button></div></header>
+<main>
+<h1 data-i="title"></h1><p class="sub" data-i="sub"></p>
+<div class="grid">
+<section class="card">
+<div class="drop" id="drop"><div class="big">📸</div><p data-i="dropText"></p></div>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<div class="field"><label data-i="layout"></label>
+<div class="layouts" id="layouts"></div></div>
+<div class="field"><label><span data-i="gap"></span>: <span id="gapVal">12</span>px</label>
+<input type="range" id="gap" min="0" max="60" value="12"></div>
+<div class="field"><label><span data-i="radius"></span>: <span id="radVal">18</span>px</label>
+<input type="range" id="radius" min="0" max="80" value="18"></div>
+<div class="field"><label for="bgColor" data-i="bg"></label>
+<input type="color" id="bgColor" value="#ffffff"></div>
+<div class="row">
+<button class="btn primary" id="dlPng" data-i="dlPng"></button>
+<button class="btn" id="dlJpg" data-i="dlJpg"></button>
+<button class="btn" id="clearBtn" data-i="clear"></button>
+</div>
+<p class="hint" data-i="hint"></p>
+</section>
+<section class="card">
+<canvas id="out" width="1200" height="900"></canvas>
+<div class="thumbs" id="thumbs"></div>
+</section>
+</div></main>
+<footer><span data-i="privacy"></span> · <a href="https://www.enterfun.app/tools/ghep-anh" target="_blank" rel="noopener">EnterFun</a> · Lê Trung Dũng</footer>
+<script>
+"use strict";
+const I={
+vi:{title:"Ghép Ảnh",sub:"Chọn nhiều ảnh và ghép thành một khung đẹp để chia sẻ. Ảnh chỉ xử lý trên máy của bạn, không tải lên mạng.",dropText:"Bấm để chọn ảnh<br>hoặc kéo thả ảnh vào đây",layout:"Số ô ảnh",gap:"Khoảng cách giữa ảnh",radius:"Bo góc ảnh",bg:"Màu nền",dlPng:"⬇ Tải PNG",dlJpg:"⬇ Tải JPG",clear:"Xoá hết",hint:"Mẹo: bấm một ảnh nhỏ rồi bấm ảnh khác để đổi chỗ, hoặc kéo thả để sắp xếp lại. Ô trống sẽ hiện màu nền.",privacy:"Riêng tư: ảnh không rời khỏi máy của bạn",need:"Hãy chọn ít nhất một ảnh trước nhé.",empty:"Ảnh của bạn sẽ hiện ở đây"},
+en:{title:"Photo Collage",sub:"Pick several photos and combine them into one beautiful frame to share. Photos are processed only on your device, never uploaded.",dropText:"Click to choose photos<br>or drag &amp; drop them here",layout:"Number of cells",gap:"Gap between photos",radius:"Corner radius",bg:"Background colour",dlPng:"⬇ Download PNG",dlJpg:"⬇ Download JPG",clear:"Clear all",hint:"Tip: click one thumbnail then another to swap them, or drag to reorder. Empty cells show the background colour.",privacy:"Private: photos never leave your device",need:"Please choose at least one photo first.",empty:"Your collage will appear here"}};
+let lang=localStorage.getItem("ga-lang")||"vi";
+const $=id=>document.getElementById(id);
+const LAYOUTS={2:[2,1],3:[3,1],4:[2,2],6:[3,2],9:[3,3]};
+let cells=4,images=[],selected=-1; // images: {img,url}
+Object.keys(LAYOUTS).forEach(n=>{
+  const b=document.createElement("button");b.textContent=n;b.dataset.n=n;
+  if(+n===cells)b.classList.add("on");
+  b.onclick=()=>{cells=+n;document.querySelectorAll("#layouts button").forEach(x=>x.classList.toggle("on",+x.dataset.n===cells));render()};
+  $("layouts").appendChild(b);
+});
+function applyLang(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll("[data-i]").forEach(el=>{
+    if(el.dataset.i==="dropText")el.innerHTML=I[lang].dropText;
+    else el.textContent=I[lang][el.dataset.i];
+  });
+  $("btnVi").classList.toggle("on",lang==="vi");$("btnEn").classList.toggle("on",lang==="en");
+  localStorage.setItem("ga-lang",lang);render();
+}
+function addFiles(files){
+  [...files].filter(f=>f.type.startsWith("image/")).forEach(f=>{
+    const url=URL.createObjectURL(f),img=new Image();
+    img.onload=()=>{images.push({img,url});renderThumbs();render()};
+    img.src=url;
+  });
+}
+$("drop").onclick=()=>$("file").click();
+$("file").onchange=e=>{addFiles(e.target.files);e.target.value=""};
+["dragover","dragenter"].forEach(ev=>$("drop").addEventListener(ev,e=>{e.preventDefault();$("drop").classList.add("over")}));
+["dragleave","drop"].forEach(ev=>$("drop").addEventListener(ev,e=>{e.preventDefault();$("drop").classList.remove("over")}));
+$("drop").addEventListener("drop",e=>addFiles(e.dataTransfer.files));
+function renderThumbs(){
+  const box=$("thumbs");box.innerHTML="";
+  images.forEach((it,i)=>{
+    const d=document.createElement("div");
+    d.className="thumb"+(i===selected?" sel":"");d.draggable=true;
+    d.innerHTML='<img alt=""><span class="n">'+(i+1)+'</span><button class="x" aria-label="remove">✕</button>';
+    d.querySelector("img").src=it.url;
+    d.onclick=e=>{
+      if(e.target.classList.contains("x")){
+        URL.revokeObjectURL(images[i].url);images.splice(i,1);selected=-1;
+      }else if(selected===-1){selected=i}
+      else if(selected===i){selected=-1}
+      else{[images[selected],images[i]]=[images[i],images[selected]];selected=-1}
+      renderThumbs();render();
+    };
+    d.ondragstart=e=>e.dataTransfer.setData("text/plain",String(i));
+    d.ondragover=e=>e.preventDefault();
+    d.ondrop=e=>{
+      e.preventDefault();const from=+e.dataTransfer.getData("text/plain");
+      if(from===i||Number.isNaN(from))return;
+      const[moved]=images.splice(from,1);images.splice(i,0,moved);
+      selected=-1;renderThumbs();render();
+    };
+    box.appendChild(d);
+  });
+}
+function roundRect(ctx,x,y,w,h,r){
+  r=Math.min(r,w/2,h/2);ctx.beginPath();
+  ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+}
+function render(){
+  const cv=$("out"),ctx=cv.getContext("2d");
+  const[cols,rows]=LAYOUTS[cells];
+  cv.width=1200;cv.height=Math.round(1200*rows/cols*(cols===rows?1:0.82));
+  if(cells===2)cv.height=700;if(cells===3)cv.height=560;
+  const gap=+$("gap").value*2,rad=+$("radius").value*2;
+  ctx.fillStyle=$("bgColor").value;ctx.fillRect(0,0,cv.width,cv.height);
+  const cw=(cv.width-gap*(cols+1))/cols,ch=(cv.height-gap*(rows+1))/rows;
+  for(let i=0;i<cells;i++){
+    const x=gap+(i%cols)*(cw+gap),y=gap+Math.floor(i/cols)*(ch+gap);
+    ctx.save();roundRect(ctx,x,y,cw,ch,rad);ctx.clip();
+    const it=images[i];
+    if(it){
+      const s=Math.max(cw/it.img.naturalWidth,ch/it.img.naturalHeight);
+      const w=it.img.naturalWidth*s,h=it.img.naturalHeight*s;
+      ctx.drawImage(it.img,x+(cw-w)/2,y+(ch-h)/2,w,h);
+    }else{
+      ctx.fillStyle="rgba(0,0,0,.06)";ctx.fillRect(x,y,cw,ch);
+      ctx.fillStyle="rgba(0,0,0,.3)";ctx.font="700 44px system-ui,sans-serif";
+      ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.fillText(String(i+1),x+cw/2,y+ch/2);
+    }
+    ctx.restore();
+  }
+  if(!images.length){
+    ctx.fillStyle="rgba(0,0,0,.45)";ctx.font="600 34px system-ui,sans-serif";
+    ctx.textAlign="center";ctx.fillText(I[lang].empty,cv.width/2,cv.height-36);
+  }
+}
+["gap","radius"].forEach(id=>$(id).addEventListener("input",e=>{
+  $(id==="gap"?"gapVal":"radVal").textContent=e.target.value;render();
+}));
+$("bgColor").addEventListener("input",render);
+function download(type){
+  if(!images.length){alert(I[lang].need);return}
+  render();
+  $("out").toBlob(blob=>{
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="ghep-anh."+(type==="image/png"?"png":"jpg");a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  },type,0.92);
+}
+$("dlPng").onclick=()=>download("image/png");
+$("dlJpg").onclick=()=>download("image/jpeg");
+$("clearBtn").onclick=()=>{
+  images.forEach(it=>URL.revokeObjectURL(it.url));
+  images=[];selected=-1;renderThumbs();render();
+};
+$("btnVi").onclick=()=>{lang="vi";applyLang()};
+$("btnEn").onclick=()=>{lang="en";applyLang()};
+applyLang();
+</script></body></html>
